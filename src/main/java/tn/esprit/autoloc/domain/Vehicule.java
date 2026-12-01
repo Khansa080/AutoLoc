@@ -11,9 +11,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
+@AllArgsConstructor(access = lombok.AccessLevel.PACKAGE)
 @Builder
-@SuppressWarnings("java:S107") // POJO JPA : @AllArgsConstructor genere un constructeur avec plus de 7 parametres
 public class Vehicule {
 
     @Id

@@ -2,6 +2,7 @@ package tn.esprit.autoloc.web.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -36,13 +37,13 @@ public class ClientController {
     @Operation(summary = "Ajouter : Clients")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ClientResponse create(@RequestBody ClientRequest request) {
+    public ClientResponse create(@RequestBody @Valid ClientRequest request) {
         return mapper.toClientResponse(clientService.create(mapper.toEntity(request)));
     }
 
     @Operation(summary = "Modifier : Clients")
     @PutMapping("/{id}")
-    public ClientResponse update(@PathVariable Long id, @RequestBody ClientRequest request) {
+    public ClientResponse update(@PathVariable Long id, @RequestBody @Valid ClientRequest request) {
         return mapper.toClientResponse(clientService.update(id, mapper.toEntity(request)));
     }
 

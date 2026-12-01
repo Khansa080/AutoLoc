@@ -1,5 +1,6 @@
 package tn.esprit.autoloc.web.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -30,12 +31,12 @@ public class VehiculeController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public VehiculeResponse create(@RequestBody VehiculeRequest request) {
+    public VehiculeResponse create(@RequestBody @Valid VehiculeRequest request) {
         return mapper.toVehiculeResponse(vehiculeService.create(mapper.toEntity(request)));
     }
 
     @PutMapping("/{id}")
-    public VehiculeResponse update(@PathVariable Long id, @RequestBody VehiculeRequest request) {
+    public VehiculeResponse update(@PathVariable Long id, @RequestBody @Valid VehiculeRequest request) {
         return mapper.toVehiculeResponse(vehiculeService.update(id, mapper.toEntity(request)));
     }
 

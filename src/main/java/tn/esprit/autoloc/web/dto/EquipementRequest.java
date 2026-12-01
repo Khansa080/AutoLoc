@@ -1,3 +1,8 @@
 package tn.esprit.autoloc.web.dto;
 
-public record EquipementRequest(String libelle) {}
+import jakarta.validation.constraints.NotBlank;
+
+public record EquipementRequest(
+        @NotBlank(message = "Le libellé est obligatoire")
+        String libelle
+) {}

@@ -1,5 +1,6 @@
 package tn.esprit.autoloc.web.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -36,12 +37,12 @@ public class AgenceController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public AgenceResponse create(@RequestBody AgenceRequest request) {
+    public AgenceResponse create(@RequestBody @Valid AgenceRequest request) {
         return mapper.toAgenceResponse(agenceService.create(mapper.toEntity(request)));
     }
 
     @PutMapping("/{id}")
-    public AgenceResponse update(@PathVariable Long id, @RequestBody AgenceRequest request) {
+    public AgenceResponse update(@PathVariable Long id, @RequestBody @Valid AgenceRequest request) {
         return mapper.toAgenceResponse(agenceService.update(id, mapper.toEntity(request)));
     }
 
@@ -61,7 +62,7 @@ public class AgenceController {
 
     // Chapitre 9 : mise a jour de l'agence avec une liste imbriquee d'employes
     @PutMapping("/{id}/avec-employes")
-    public AgenceResponse updateAvecEmployes(@PathVariable Long id, @RequestBody AgenceRequest request) {
+    public AgenceResponse updateAvecEmployes(@PathVariable Long id, @RequestBody @Valid AgenceRequest request) {
         return mapper.toAgenceResponse(
                 agenceEmployeService.updateAvecEmployes(id, mapper.toEntityAvecEmployes(request)));
     }
