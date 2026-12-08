@@ -12,10 +12,12 @@ import tn.esprit.autoloc.domain.RoleEmploye;
 import tn.esprit.autoloc.domain.Vehicule;
 import tn.esprit.autoloc.exception.BusinessException;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
-import tn.esprit.autoloc.io.RapportFactory;
-import tn.esprit.autoloc.io.RapportTexte;
+import tn.esprit.autoloc.LogCapture;
+import tn.esprit.autoloc.io.AgenceLoggerReporter;
+import tn.esprit.autoloc.repository.AgenceEffectifDto;
 import tn.esprit.autoloc.repository.IAgenceRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -34,14 +36,12 @@ class AgenceServiceImplTest {
     private IVehiculeService vehiculeService;
     @Mock
     private IEmployeService employeService;
-    @Mock
-    private RapportFactory rapportFactory;
 
     private AgenceServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new AgenceServiceImpl(repository, vehiculeService, employeService, rapportFactory);
+        service = new AgenceServiceImpl(repository, vehiculeService, employeService);
     }
 
     private Agence valid() {
@@ -136,7 +136,6 @@ class AgenceServiceImplTest {
         when(repository.findById(1L)).thenReturn(Optional.of(agence));
         when(vehiculeService.calculTarif(v1, 5, VehiculeOffre.WEEKEND)).thenReturn(100.0);
         when(vehiculeService.calculTarif(v2, 5, VehiculeOffre.WEEKEND)).thenReturn(60.0);
-        when(rapportFactory.creer()).thenReturn(new RapportTexte());
 
         String rapport = service.simuler(1L, 5, VehiculeOffre.WEEKEND);
 
@@ -194,5 +193,35 @@ class AgenceServiceImplTest {
 
         assertEquals(0, result.getEffectif());
         verify(employeService, never()).create(any());
+    }
+
+    // ---------- Chapitre 12 : rapport periodique ----------
+
+    @Test
+    void controlerEffectifReportsOnlyIncoherentAgences() {
+        when(repository.findAllWithNbEmployes()).thenReturn(List.of(
+                new AgenceEffectifDto(1L, "Agence Lac", 2, 2),
+                new AgenceEffectifDto(2L, "Agence Sfax", 3, 1)));
+
+        try (LogCapture logs = LogCapture.of(AgenceLoggerReporter.class)) {
+            service.controlerEffectif();
+
+            assertEquals(List.of(
+                    "Controle de l'effectif des agences",
+                    "\nIncoherence - Agence #2 (Agence Sfax) : effectif = 3, nombre d'employes = 1"),
+                    logs.messages());
+        }
+    }
+
+    @Test
+    void controlerEffectifOnlyLogsHeaderWhenAllCoherent() {
+        when(repository.findAllWithNbEmployes()).thenReturn(List.of(
+                new AgenceEffectifDto(1L, "Agence Lac", 0, 0)));
+
+        try (LogCapture logs = LogCapture.of(AgenceLoggerReporter.class)) {
+            service.controlerEffectif();
+
+            assertEquals(List.of("Controle de l'effectif des agences"), logs.messages());
+        }
     }
 }

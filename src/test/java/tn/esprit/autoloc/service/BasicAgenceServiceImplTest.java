@@ -9,6 +9,9 @@ import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.domain.Vehicule;
 import tn.esprit.autoloc.exception.BusinessException;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
+import tn.esprit.autoloc.LogCapture;
+import tn.esprit.autoloc.io.AgenceLoggerReporter;
+import tn.esprit.autoloc.repository.AgenceEffectifDto;
 import tn.esprit.autoloc.repository.IAgenceRepository;
 
 import java.util.List;
@@ -156,5 +159,21 @@ class BasicAgenceServiceImplTest {
 
         assertFalse(service.hasVehicules(1L));
         assertTrue(service.hasVehicules(2L));
+    }
+
+    @Test
+    void controlerEffectifReportsIncoherentAgences() {
+        when(repository.findAllWithNbEmployes()).thenReturn(List.of(
+                new AgenceEffectifDto(1L, "Agence Lac", 1, 0),
+                new AgenceEffectifDto(2L, "Agence Sfax", 2, 2)));
+
+        try (LogCapture logs = LogCapture.of(AgenceLoggerReporter.class)) {
+            service.controlerEffectif();
+
+            assertEquals(List.of(
+                    "Controle de l'effectif des agences",
+                    "\nIncoherence - Agence #1 (Agence Lac) : effectif = 1, nombre d'employes = 0"),
+                    logs.messages());
+        }
     }
 }

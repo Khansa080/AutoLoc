@@ -1,32 +1,38 @@
 package tn.esprit.autoloc.service;
 
 import org.springframework.context.annotation.Primary;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import tn.esprit.autoloc.Utils;
 import tn.esprit.autoloc.calcul.VehiculeOffre;
 import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.domain.Employe;
 import tn.esprit.autoloc.domain.Vehicule;
-import tn.esprit.autoloc.io.RapportFactory;
+import tn.esprit.autoloc.io.AgenceReporterFactory;
+import tn.esprit.autoloc.io.IAgenceReporter;
+import tn.esprit.autoloc.io.ReportBehavior;
+import tn.esprit.autoloc.io.ReportType;
+import tn.esprit.autoloc.repository.AgenceEffectifDto;
 import tn.esprit.autoloc.repository.IAgenceRepository;
+
+import java.util.Locale;
 
 @Service
 @Primary
 public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long>
         implements IAgenceService, IAgenceSimulationService, IAgenceEmployeService {
 
+    private final IAgenceRepository agenceRepository;
     private final IVehiculeService vehiculeService;
     private final IEmployeService employeService;
-    private final RapportFactory rapportFactory;
 
     public AgenceServiceImpl(IAgenceRepository repository,
                              IVehiculeService vehiculeService,
-                             IEmployeService employeService,
-                             RapportFactory rapportFactory) {
+                             IEmployeService employeService) {
         super(repository);
+        this.agenceRepository = repository;
         this.vehiculeService = vehiculeService;
         this.employeService = employeService;
-        this.rapportFactory = rapportFactory;
     }
 
     @Override
@@ -63,6 +69,7 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long>
     // ---------- Chapitre 8 : simulation ----------
 
     @Override
+    @ReportBehavior(type = ReportType.STRING)
     public String simuler(Long idAgence, int nbJours, VehiculeOffre offre) {
         Agence agence = findById(idAgence);
         double total = 0;
@@ -73,7 +80,10 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long>
                 + " - " + agence.getNom()
                 + " - Tel : " + agence.getTelephone()
                 + "\nSimulation : " + nbJours + " jour(s), offre " + offre;
-        return rapportFactory.creer().generer(entete, total);
+        IAgenceReporter reporter = AgenceReporterFactory.createReport(this);
+        reporter.putHeader(entete);
+        reporter.putTarif("\nTotal des tarifs : " + String.format(Locale.US, "%.2f", total) + " TND");
+        return reporter.getString();
     }
 
     // ---------- Chapitre 9 : agence + employes ----------
@@ -88,5 +98,20 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long>
         }
         updated.setEffectif(agence.getEmployes().size());          // 3. mise a jour de l'effectif
         return repository.save(updated);
+    }
+
+    // ---------- Chapitre 12 : rapport periodique ----------
+
+    @Override
+    @Scheduled(fixedRate = 15_000)   // toutes les 15 secondes
+    @ReportBehavior(type = ReportType.LOGGER)
+    public void controlerEffectif() {
+        IAgenceReporter reporter = AgenceReporterFactory.createReport(this);
+        reporter.putHeader("Controle de l'effectif des agences");
+        for (AgenceEffectifDto agence : agenceRepository.findAllWithNbEmployes()) {
+            if (!agence.estCoherent()) {
+                reporter.putEffectif(agence.messageIncoherence());
+            }
+        }
     }
 }

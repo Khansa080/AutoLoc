@@ -6,6 +6,11 @@ import tn.esprit.autoloc.Utils;
 import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.exception.BusinessException;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
+import tn.esprit.autoloc.io.AgenceReporterFactory;
+import tn.esprit.autoloc.io.IAgenceReporter;
+import tn.esprit.autoloc.io.ReportBehavior;
+import tn.esprit.autoloc.io.ReportType;
+import tn.esprit.autoloc.repository.AgenceEffectifDto;
 import tn.esprit.autoloc.repository.IAgenceRepository;
 
 import java.util.List;
@@ -70,5 +75,17 @@ public class BasicAgenceServiceImpl implements IAgenceService {
     @Override
     public boolean hasVehicules(Long id) {
         return !findById(id).getVehicules().isEmpty();
+    }
+
+    @Override
+    @ReportBehavior(type = ReportType.LOGGER)
+    public void controlerEffectif() {
+        IAgenceReporter reporter = AgenceReporterFactory.createReport(this);
+        reporter.putHeader("Controle de l'effectif des agences");
+        for (AgenceEffectifDto agence : agenceRepository.findAllWithNbEmployes()) {
+            if (!agence.estCoherent()) {
+                reporter.putEffectif(agence.messageIncoherence());
+            }
+        }
     }
 }
