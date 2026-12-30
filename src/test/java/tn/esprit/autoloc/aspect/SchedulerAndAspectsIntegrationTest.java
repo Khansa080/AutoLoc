@@ -1,5 +1,6 @@
 package tn.esprit.autoloc.aspect;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
@@ -46,12 +47,28 @@ class SchedulerAndAspectsIntegrationTest {
     private Agence coherente;
     private Agence incoherente;
 
+    private LogCapture reporterLogs;
+    private LogCapture repositoryLogs;
+    private LogCapture serviceLogs;
+
     @BeforeEach
     void setUp() {
+        // On ecoute les 3 loggers avant chaque test ; les donnees de test sont creees apres
+        reporterLogs = LogCapture.of(AgenceLoggerReporter.class);
+        repositoryLogs = LogCapture.of(RepositoryLogging.class);
+        serviceLogs = LogCapture.of(ServiceExecutionTime.class);
+
         coherente = agenceRepository.save(agence("Agence Lac", 1));
         incoherente = agenceRepository.save(agence("Agence Sfax", 3));
         employeRepository.save(employe("Gharbi", coherente));
         employeRepository.save(employe("Saidi", incoherente));
+    }
+
+    @AfterEach
+    void tearDown() {
+        reporterLogs.close();
+        repositoryLogs.close();
+        serviceLogs.close();
     }
 
     private static Agence agence(String nom, int effectif) {
@@ -78,52 +95,45 @@ class SchedulerAndAspectsIntegrationTest {
 
     @Test
     void controlerEffectifLogsHeaderAndOnlyIncoherentAgences() {
-        try (LogCapture logs = LogCapture.of(AgenceLoggerReporter.class)) {
-            agenceService.controlerEffectif();
+        agenceService.controlerEffectif();
 
-            List<String> messages = logs.messages();
-            assertTrue(messages.contains("Controle de l'effectif des agences"));
-            assertTrue(messages.contains("\nIncoherence - Agence #" + incoherente.getIdAgence()
-                    + " (Agence Sfax) : effectif = 3, nombre d'employes = 1"));
-            assertFalse(messages.stream().anyMatch(m -> m.contains("Agence #" + coherente.getIdAgence() + " ")));
-        }
+        List<String> messages = reporterLogs.messages();
+        assertTrue(messages.contains("Controle de l'effectif des agences"));
+        assertTrue(messages.contains("\nIncoherence - Agence #" + incoherente.getIdAgence()
+                + " (Agence Sfax) : effectif = 3, nombre d'employes = 1"));
+        assertFalse(messages.stream().anyMatch(m -> m.contains("Agence #" + coherente.getIdAgence() + " ")));
     }
 
     // ---------- Chapitre 13 ----------
 
     @Test
     void repositoryLoggingTracesStartAndEndOfInheritedAndCustomMethods() {
-        try (LogCapture logs = LogCapture.of(RepositoryLogging.class)) {
-            agenceRepository.findAll();
-            agenceRepository.findAllWithNbEmployes();
+        agenceRepository.findAll();
+        agenceRepository.findAllWithNbEmployes();
 
-            List<String> messages = logs.messages();
-            assertInOrder(messages, "Debut de IAgenceRepository.findAll()", "Fin de IAgenceRepository.findAll()");
-            assertInOrder(messages, "Debut de IAgenceRepository.findAllWithNbEmployes()",
-                    "Fin de IAgenceRepository.findAllWithNbEmployes()");
-        }
+        List<String> messages = repositoryLogs.messages();
+        assertInOrder(messages, "Debut de IAgenceRepository.findAll()", "Fin de IAgenceRepository.findAll()");
+        assertInOrder(messages, "Debut de IAgenceRepository.findAllWithNbEmployes()",
+                "Fin de IAgenceRepository.findAllWithNbEmployes()");
     }
 
     @Test
     void repositoryLoggingTracesCallsMadeFromServices() {
-        try (LogCapture logs = LogCapture.of(RepositoryLogging.class)) {
-            agenceService.deleteById(coherente.getIdAgence());   // passe par existsById + deleteById
-            List<String> messages = logs.messages();
-            assertInOrder(messages, "Debut de IAgenceRepository.deleteById()", "Fin de IAgenceRepository.deleteById()");
-        }
+        agenceService.deleteById(coherente.getIdAgence());   // passe par existsById + deleteById
+
+        assertInOrder(repositoryLogs.messages(),
+                "Debut de IAgenceRepository.deleteById()", "Fin de IAgenceRepository.deleteById()");
     }
 
     @Test
     void serviceExecutionTimeMeasuresServiceMethods() {
         assertTrue(AopUtils.isAopProxy(agenceService), "le service doit etre proxifie par Spring AOP");
 
-        try (LogCapture logs = LogCapture.of(ServiceExecutionTime.class)) {
-            agenceService.findAll();
+        agenceService.findAll();
 
-            assertTrue(logs.messages().stream()
-                            .anyMatch(m -> m.matches("Temps d'execution de AgenceServiceImpl\\.findAll\\(\\) : \\d+\\.\\d{3} ms")),
-                    () -> "message de duree absent : " + logs.messages());
-        }
+        assertTrue(serviceLogs.messages().stream()
+                        .anyMatch(m -> m.matches("Temps d'execution de AgenceServiceImpl\\.findAll\\(\\) : \\d+\\.\\d{3} ms")),
+                () -> "message de duree absent : " + serviceLogs.messages());
     }
 
     private static void assertInOrder(List<String> messages, String premier, String second) {
