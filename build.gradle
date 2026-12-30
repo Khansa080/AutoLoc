@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '4.1.1'
     id 'io.spring.dependency-management' version '1.1.7'
+    id 'jacoco'
 }
 
 group = 'tn.esprit.autoloc'
@@ -43,4 +44,14 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    finalizedBy jacocoTestReport   // le rapport de couverture est genere apres chaque `gradlew test`
+}
+
+// Chapitre 14 : rapport de couverture (HTML : build/reports/jacoco/test/html/index.html)
+jacocoTestReport {
+    dependsOn test
+    reports {
+        html.required = true
+        xml.required = true   // lu aussi par SonarQube / SonarCloud
+    }
 }
